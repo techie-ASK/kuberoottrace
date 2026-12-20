@@ -8,7 +8,7 @@
 - The first vulnerability scan found [GO-2026-7051](https://pkg.go.dev/vuln/GO-2026-7051) reachable in `golang.org/x/net` v0.63.0. Updated to v0.64.0, ran `go mod tidy`, and rescanned with govulncheck v1.11.0. The second scan reported no vulnerabilities.
 - The Windows host presented a different certificate on a loopback connection. Switched the synthetic test server to in-memory connections while retaining TLS verification and the kubeconfig CA.
 - Windows amd64 passed `go mod tidy`, formatting, `go vet ./...`, `go test ./...`, and the coverage suite. Nine top-level tests and 24 subtests passed, with 74.1% statement coverage. The executable built, printed its version and help, and returned exit 1 with the expected two JSON demo findings.
-- The default local race run stopped because cgo is disabled. A forced-cgo attempt also failed to build the race runtime. CI defines a Linux race step. CI and real-cluster compatibility have not been verified.
+- The default local race run stopped because cgo is disabled. A forced-cgo attempt also failed to build the race runtime. Hosted coverage was added in a later milestone.
 
 ## Milestone 2 — Pod and workload diagnostics complete
 
@@ -43,8 +43,8 @@
 ## Milestone 8 — Testing and compatibility complete
 
 - Native Windows amd64 suite passed. Windows, Linux and macOS amd64 and arm64 cross-builds passed with matching embedded GOOS and GOARCH.
-- Both workflows passed actionlint v1.7.12 and both Bash scripts passed syntax checks. The matrix specifies Linux, Windows and macOS tests, macOS and Linux race runs, and a Linux vulnerability scan. Packaging targets amd64 and arm64 on all three OSes. Hosted workflows have not run from the local changes.
-- Added a disposable Kind integration script. Kind, Docker and kubectl are unavailable locally. Native race coverage is pending a supported C toolchain or hosted CI.
+- Both workflows passed actionlint v1.7.12 and both Bash scripts passed syntax checks. The matrix specifies Linux, Windows and macOS tests, macOS and Linux race runs, and a Linux vulnerability scan. Packaging targets amd64 and arm64 on all three OSes.
+- Added a disposable Kind integration script. Local Kind prerequisites and a cgo-enabled race environment were unavailable. Hosted results appear below.
 
 ## Milestone 9 — Open-source documentation complete
 
@@ -56,10 +56,16 @@
 - Prepared six local v0.1.0-rc.1 archives and `dist/SHA256SUMS`. Verified checksums, notices, target metadata, the embedded version string, and Unix executable permissions. Regenerated Unix packages after the initial Windows-produced archives dropped the execute bit.
 - Ran the packaged Windows amd64 CLI for version, check help, demo JSON, offline HTML, CSV and XLSX, and identical-snapshot comparison. Linux and macOS artifacts were cross-compiled and inspected locally.
 - Final review verified formatting, vet, the synthetic suite, module checksums, workflow lint, local documentation links, and the read-only request paths. The latest coverage run passed 28 top-level tests and 37 subtests at 82.9% statement coverage. Govulncheck reported no vulnerabilities.
-- Hosted CI and native race and Kind validation remain pending. No Kubernetes server compatibility claim is based on a live integration run. The candidate remains local and unpublished.
+- Candidate archives remain local and unpublished. The source is available for review in [draft PR #1](https://github.com/techie-ASK/kuberoottrace/pull/1).
+
+## Hosted release-candidate verification
+
+- The [initial PR run](https://github.com/techie-ASK/kuberoottrace/actions/runs/50632363775) failed the Windows formatting step. Commit `b5c5afd` pinned LF for Go source, module and shell files and made the formatting check list offending files.
+- The [CI run for `b5c5afd`](https://github.com/techie-ASK/kuberoottrace/actions/runs/50632491911) passed the format, vet, test and build matrix on Windows, Ubuntu and macOS. The Ubuntu and macOS race tests passed. The Ubuntu dependency vulnerability scan passed.
+- The disposable Kind job passed against Kubernetes `v1.37.0`. It verified the unmatched Service selector and absent ready endpoints, then deleted the cluster. This validates the synthetic Service scenario on that server version.
 
 ## Resume
 
 1. Review the local changes and packages. Run `sha256sum -c SHA256SUMS` from `dist/` to recheck all six archives.
-2. Submit the changes for review, run hosted CI and race checks on supported runners, and run `bash tests/kind-smoke.sh` on a disposable host with Docker, Kind and kubectl. Record the tested Kubernetes versions.
+2. Review draft PR #1 and its hosted verification results.
 3. Review and approve any tag or publication separately.
