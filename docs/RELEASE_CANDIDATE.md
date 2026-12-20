@@ -23,10 +23,14 @@ sha256sum -c kuberoottrace_0.1.0-rc.1_linux_amd64.tar.gz.sha256
 
 For the complete local set, run `sha256sum -c SHA256SUMS` from `dist/`.
 
+## Completed verification
+
+- Hosted formatting, vet, tests and builds passed on Windows, Ubuntu and macOS. Race tests passed on Ubuntu and macOS, and the Ubuntu dependency vulnerability scan passed. [Hosted CI results](https://github.com/techie-ASK/kuberoottrace/actions/runs/50632800792)
+- The disposable Kind smoke test passed on Kubernetes v1.37.0. It verified findings for an unmatched Service selector and absent ready endpoints, then deleted the cluster.
+
 ## Remaining release validation
 
-- Execute the hosted Linux, Windows and macOS jobs and race tests after the changes are submitted for review.
-- Run the disposable Kind test on an environment with its prerequisites and record the server version. The current evidence covers synthetic API fixtures and locally compiled binaries.
+- Verify the hosted packaging workflow. Local verification covers all six candidate archives.
 - Review and approve any tag or publication separately.
 
 Check the [progress log](PROGRESS.md) for executed checks. Network findings derive from configuration, node capacity uses allocatable resources, and correlation remains an inference. Snapshots contain captured evidence and resource names that should be reviewed before sharing.

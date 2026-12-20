@@ -57,7 +57,9 @@ Snapshots store sanitized findings, relationships and check coverage. Offline an
 
 You can render the [included synthetic snapshot](examples/demo.snapshot.json) with `kuberoottrace analyze examples/demo.snapshot.json -o html`.
 
-The CLI uses the Kubernetes core, apps, batch, discovery, networking and storage v1 list APIs and is tested against synthetic HTTP responses. No Kubernetes server version has been verified with an integration test. The live command requires verified HTTPS and a kubeconfig with static credentials or anonymous access. Credential subprocesses, impersonation, redirects and configured or ambient proxies are disabled. Reports contain resource names and namespace names. See the [security model](docs/SECURITY_MODEL.md) before sharing them.
+The CLI uses the Kubernetes core, apps, batch, discovery, networking and storage v1 list APIs. The test suite uses synthetic HTTP responses, and a disposable Kind integration test verified the Service selector and ready-endpoint checks on Kubernetes v1.37.0. Hosted CI passed on Windows, Ubuntu and macOS, including race tests on Ubuntu and macOS. See the [verification log](docs/PROGRESS.md) for the scope of these checks.
+
+The live command requires verified HTTPS and a kubeconfig with static credentials or anonymous access. Credential subprocesses, impersonation, redirects and configured or ambient proxies are disabled. Reports contain resource names and namespace names. See the [security model](docs/SECURITY_MODEL.md) before sharing them.
 
 `kubectl describe pod` exposes detailed information for manual analysis. KubeRootTrace applies the same fixed rules across a namespace and reports a smaller set of evidence in a scriptable format.
 
