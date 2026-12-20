@@ -1,0 +1,70 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-latest, windows-latest, macos-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - name: Format, lint, test and build
+        shell: bash
+        run: |
+          unformatted=$(gofmt -l cmd internal)
+          if [[ -n "$unformatted" ]]; then
+            printf 'Go files need gofmt:\n%s\n' "$unformatted"
+            exit 1
+          fi
+          go mod tidy
+          git diff --exit-code -- go.mod go.sum
+          go vet ./...
+          go test -coverpkg=./... ./...
+          go build ./cmd/kuberoottrace
+      - name: Race tests
+        if: runner.os != 'Windows'
+        run: go test -race ./...
+      - name: Dependency vulnerability scan
+        if: runner.os == 'Linux'
+        run: |
+          go install golang.org/x/vuln/cmd/govulncheck@v1.11.0
+          "$(go env GOPATH)/bin/govulncheck" ./...
+
+  kind-smoke:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16 # v6
+        with:
+          go-version-file: go.mod
+      - name: Run disposable Kind smoke test
+        shell: bash
+        env:
+          GOBIN: ${{ runner.temp }}/krt-tools
+        run: |
+          mkdir -p "$GOBIN"
+          go install sigs.k8s.io/kind@v0.33.0
+          kubectl_url=https://dl.k8s.io/release/v1.37.0/bin/linux/amd64/kubectl
+          curl --fail --silent --show-error --location "$kubectl_url" -o "$GOBIN/kubectl"
+          curl --fail --silent --show-error --location "$kubectl_url.sha256" -o "$GOBIN/kubectl.sha256"
+          (cd "$GOBIN" && printf '%s  kubectl\n' "$(cat kubectl.sha256)" | sha256sum --check)
+          chmod +x "$GOBIN/kubectl"
+          export PATH="$GOBIN:$PATH"
+          bash tests/kind-smoke.sh

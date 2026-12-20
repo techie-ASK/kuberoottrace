@@ -1,0 +1,207 @@
+{
+  "snapshot_version": 1,
+  "report": {
+    "schema_version": 1,
+    "mode": "demo",
+    "namespace": "demo",
+    "checks": [
+      {
+        "rule_id": "pod.crash-loop",
+        "status": "unhealthy"
+      },
+      {
+        "rule_id": "pod.oom-killed",
+        "status": "unhealthy"
+      },
+      {
+        "rule_id": "pod.unschedulable",
+        "status": "healthy"
+      },
+      {
+        "rule_id": "pod.pending",
+        "status": "healthy"
+      },
+      {
+        "rule_id": "pod.image-pull",
+        "status": "healthy"
+      },
+      {
+        "rule_id": "pod.init-failed",
+        "status": "healthy"
+      },
+      {
+        "rule_id": "pod.repeated-restarts",
+        "status": "healthy"
+      },
+      {
+        "rule_id": "pod.resource-bounds",
+        "status": "healthy"
+      },
+      {
+        "rule_id": "pod.readiness-probe",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pod.liveness-probe",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pod.volume-mount",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pod.nfs-indicator",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "job.failed",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "job.incomplete",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "deployment.replicas",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "deployment.rollout-stalled",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "statefulset.replicas",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "daemonset.readiness",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "service.no-ready-endpoint",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "service.selector-mismatch",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "service.target-port",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "endpointslice.service-consistency",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "ingress.missing-service",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "ingress.backend-port",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "networkpolicy.empty-ingress",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "networkpolicy.empty-egress",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "dns.coredns-replicas",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pvc.binding",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pvc.pv-inconsistent",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pvc.storage-class-missing",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "node.readiness",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "node.memory-pressure",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "node.disk-pressure",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "node.pid-pressure",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "node.cordoned",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pod.node-selector",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pod.node-taints",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "pod.node-capacity",
+        "status": "skipped"
+      },
+      {
+        "rule_id": "correlation.controller-owners",
+        "status": "skipped"
+      }
+    ],
+    "findings": [
+      {
+        "rule_id": "pod.crash-loop",
+        "severity": "warning",
+        "resource": {
+          "kind": "Pod",
+          "namespace": "demo",
+          "name": "demo-api"
+        },
+        "subject": "container/api",
+        "evidence": "state.waiting.reason=CrashLoopBackOff",
+        "probable_cause": "Kubernetes is delaying repeated restarts. The underlying failure is undetermined.",
+        "confidence": "suspected",
+        "recommendation": "Review the affected container's exit status, startup configuration, and probe events."
+      },
+      {
+        "rule_id": "pod.oom-killed",
+        "severity": "warning",
+        "resource": {
+          "kind": "Pod",
+          "namespace": "demo",
+          "name": "demo-api"
+        },
+        "subject": "container/api",
+        "evidence": "lastState.terminated.reason=OOMKilled",
+        "probable_cause": "A container or node memory constraint may have triggered an out-of-memory kill.",
+        "confidence": "suspected",
+        "recommendation": "Compare the container's memory limit and usage with node memory pressure at the time of termination."
+      }
+    ],
+    "correlations": [],
+    "summary": {
+      "findings_by_severity": {
+        "warning": 2
+      },
+      "checks_by_status": {
+        "healthy": 6,
+        "skipped": 31,
+        "unhealthy": 2
+      }
+    }
+  }
+}
