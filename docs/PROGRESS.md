@@ -56,18 +56,19 @@
 - Prepared six local v0.1.0-rc.1 archives and `dist/SHA256SUMS`. Verified checksums, notices, target metadata, the embedded version string, and Unix executable permissions. Regenerated Unix packages after the initial Windows-produced archives dropped the execute bit.
 - Ran the packaged Windows amd64 CLI for version, check help, demo JSON, offline HTML, CSV and XLSX, and identical-snapshot comparison. Linux and macOS artifacts were cross-compiled and inspected locally.
 - Final review verified formatting, vet, the synthetic suite, module checksums, workflow lint, local documentation links, and the read-only request paths. The latest coverage run passed 28 top-level tests and 37 subtests at 82.9% statement coverage. Govulncheck reported no vulnerabilities.
-- Candidate archives remain local and unpublished. The source is available for review in [PR #1](https://github.com/techie-ASK/kuberoottrace/pull/1).
+- [PR #1](https://github.com/techie-ASK/kuberoottrace/pull/1) merged into `main` as `2896de4`. The candidate has no Git tag or published GitHub release.
 
 ## Hosted release-candidate verification
 
 - The [initial PR run](https://github.com/techie-ASK/kuberoottrace/actions/runs/50632363775) failed the Windows formatting step. Commit `b5c5afd` pinned LF for Go source, module and shell files and made the formatting check list offending files.
 - The [PR CI run for `00b33ba`](https://github.com/techie-ASK/kuberoottrace/actions/runs/50634299345) passed the format, vet, test and build matrix on Windows, Ubuntu and macOS. Race tests passed on Ubuntu and macOS, and the Ubuntu dependency vulnerability scan passed.
 - The disposable Kind job passed against Kubernetes `v1.37.0`. It verified the unmatched Service selector and absent ready endpoints, then deleted the cluster. This validates the synthetic Service scenario on that server version.
-- Hosted packaging is blocked. The workflow exists on the release-candidate branch, and GitHub requires it on the default branch (`main`) for manual dispatch. GitHub returned HTTP 404 for the workflow on `main` and for the registered workflow lookup. [GitHub dispatch requirements](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
+- Merging PR #1 made the packaging workflow available on `main`. The [hosted packaging run for v0.1.0-rc.1](https://github.com/techie-ASK/kuberoottrace/actions/runs/50655842901) passed all six jobs at `2896de4`.
+- Downloaded the six hosted archives for Windows, Linux and macOS on amd64 and arm64. Each archive matched its bundled SHA-256 checksum. The packaged binaries had the expected target and embedded version, and the Unix binaries had executable permissions.
 - Rechecked the contents of all six existing local v0.1.0-rc.1 archives for Windows, Linux and macOS on amd64 and arm64. Each archive matched its individual checksum and the combined `dist/SHA256SUMS` manifest. Unix executables retained their execute permissions.
 
 ## Resume
 
 1. Review the local changes and packages. Run `sha256sum -c SHA256SUMS` from `dist/` to recheck all six archives.
-2. Review PR #1 and its hosted verification results.
+2. Review the hosted packaging run and its verified artifacts.
 3. Review and approve any tag or publication separately.

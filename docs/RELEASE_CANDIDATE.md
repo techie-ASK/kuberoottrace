@@ -2,9 +2,13 @@
 
 This candidate adds deterministic, read-only Kubernetes diagnostics, evidence groups, offline reports, sanitized snapshots and coverage-aware comparison. See [CHANGELOG.md](../CHANGELOG.md) for the release scope.
 
+[PR #1](https://github.com/techie-ASK/kuberoottrace/pull/1) merged into `main` as `2896de4`. The candidate has no Git tag or published GitHub release.
+
 ## Package review
 
 The packaging workflow builds amd64 and arm64 archives for Windows, Linux and macOS. It uses Go's pure-Go toolchain mode, embeds the requested version, and bundles the project license, README and dependency notices. The workflow attaches archives and checksums as build artifacts.
+
+The [hosted packaging run for v0.1.0-rc.1](https://github.com/techie-ASK/kuberoottrace/actions/runs/50655842901) passed all six jobs at `2896de4`. All six downloaded archives matched their bundled SHA-256 checksums. Verification also confirmed each binary's target and embedded version, and the executable permissions on Unix binaries.
 
 Local candidate archives are in `dist/`. All six archives passed contents, target and version verification. The latest recheck matched each archive against its individual checksum and the combined `dist/SHA256SUMS` manifest and confirmed Unix executable permissions. The Windows amd64 archive passed native CLI smoke tests. The other packages were cross-compiled and inspected.
 
@@ -30,7 +34,6 @@ For the complete local set, run `sha256sum -c SHA256SUMS` from `dist/`.
 
 ## Remaining release validation
 
-- Hosted packaging awaits workflow availability on `main`. GitHub requires the workflow on the default branch for manual dispatch, and the workflow currently exists only on the release-candidate branch. [GitHub dispatch requirements](https://docs.github.com/en/actions/how-tos/manage-workflow-runs/manually-run-a-workflow)
 - Review and approve any tag or publication separately.
 
 Check the [progress log](PROGRESS.md) for executed checks. Network findings derive from configuration, node capacity uses allocatable resources, and correlation remains an inference. Snapshots contain captured evidence and resource names that should be reviewed before sharing.
