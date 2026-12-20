@@ -4,6 +4,21 @@ Trace the cause. Restore confidence.
 
 KubeRootTrace inspects Kubernetes status for evidence of common failures. It reports the affected resource, the observed status, possible causes, and what to investigate next.
 
+## Download v0.1.0
+
+| Platform | Architecture | Archive | Checksum |
+| --- | --- | --- | --- |
+| Windows | AMD64 | [ZIP](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_windows_amd64.zip) | [SHA-256](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_windows_amd64.zip.sha256) |
+| Windows | ARM64 | [ZIP](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_windows_arm64.zip) | [SHA-256](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_windows_arm64.zip.sha256) |
+| Linux | AMD64 | [TAR.GZ](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_linux_amd64.tar.gz) | [SHA-256](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_linux_amd64.tar.gz.sha256) |
+| Linux | ARM64 | [TAR.GZ](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_linux_arm64.tar.gz) | [SHA-256](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_linux_arm64.tar.gz.sha256) |
+| macOS | AMD64 | [TAR.GZ](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_darwin_amd64.tar.gz) | [SHA-256](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_darwin_amd64.tar.gz.sha256) |
+| macOS | ARM64 | [TAR.GZ](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_darwin_arm64.tar.gz) | [SHA-256](https://github.com/techie-ASK/kuberoottrace/releases/download/v0.1.0/kuberoottrace_0.1.0_darwin_arm64.tar.gz.sha256) |
+
+Verify the archive against its matching SHA-256 file before extracting. See the [release page](https://github.com/techie-ASK/kuberoottrace/releases/tag/v0.1.0) for release notes.
+
+## What it checks
+
 - Pod checks cover crash loops, current or previous OOM kills, scheduling, image pulls, init exits, repeated restarts, and CPU and memory request/limit inconsistencies.
 - Readiness and liveness findings use recognized Kubernetes Event summaries matched to the current Pod UID. The event records a failure at some point in its retention window.
 - Workload checks cover Jobs, Deployment replica availability and rollout deadlines, StatefulSet readiness, and DaemonSet readiness. Pending Pods and incomplete Jobs may be in normal transitional states.
@@ -13,22 +28,9 @@ KubeRootTrace inspects Kubernetes status for evidence of common failures. It rep
 
 ## Quick start
 
-Build from source with Go 1.27.5 or newer.
+Extract the archive and run `./kuberoottrace demo` on Linux or macOS, or `.\kuberoottrace.exe demo` in PowerShell on Windows. The demo works offline and uses a synthetic Pod. It returns exit `1` because it reports a crash loop and a previous out-of-memory termination. For source builds, see the [installation guide](docs/INSTALLATION.md).
 
-```sh
-go build ./cmd/kuberoottrace
-./kuberoottrace demo
-./kuberoottrace demo --output json
-```
-
-On Windows, run `.\kuberoottrace.exe demo` from PowerShell. The demo uses synthetic data and needs neither kubeconfig nor an internet connection once built. See the [installation guide](docs/INSTALLATION.md) for source and candidate archives.
-
-```text
-[warning] Pod demo/demo-api container/api (pod.oom-killed)
-  Evidence: lastState.terminated.reason=OOMKilled
-  Probable cause (suspected): A container or node memory constraint may have triggered an out-of-memory kill.
-  Next step: Compare the container's memory limit and usage with node memory pressure at the time of termination.
-```
+![Offline terminal demo showing CrashLoopBackOff and OOMKilled findings for a synthetic Pod](docs/images/terminal-demo.png)
 
 For a live check, select a context and namespace explicitly. Full coverage requires the namespace list permissions in the [RBAC example](examples/rbac/namespace.yaml). The report includes findings gathered from available data when other sources are denied or unavailable.
 
@@ -56,6 +58,8 @@ The exit codes are `0` for a completed check with no findings, `1` for a complet
 Snapshots store sanitized findings, relationships and check coverage. Offline analysis renders that captured evidence without querying Kubernetes. Comparison requires compatible schema versions, mode, namespace and rule sets. Compare captures from the same cluster and scope. A disappeared observation remains uncertain when its later check lacked coverage. A comparison returns exit `0` if unchanged, `1` if it shows changes, or `2` on error. Snapshot paths must name new files.
 
 You can render the [included synthetic snapshot](examples/demo.snapshot.json) with `kuberoottrace analyze examples/demo.snapshot.json -o html`.
+
+![Findings section of the offline HTML report, showing observed evidence, probable causes, and next steps for the synthetic Pod](docs/images/offline-report.png)
 
 The CLI uses the Kubernetes core, apps, batch, discovery, networking and storage v1 list APIs. The test suite uses synthetic HTTP responses, and a disposable Kind integration test verified the Service selector and ready-endpoint checks on Kubernetes v1.37.0. Hosted CI passed on Windows, Ubuntu and macOS, including race tests on Ubuntu and macOS. See the [verification log](docs/PROGRESS.md) for the scope of these checks.
 
