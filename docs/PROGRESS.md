@@ -72,3 +72,10 @@
 - Published the [stable v0.1.0 release](https://github.com/techie-ASK/kuberoottrace/releases/tag/v0.1.0) on 2026-12-20. The `v0.1.0` tag points to `c784927`, which [passed CI on `main`](https://github.com/techie-ASK/kuberoottrace/actions/runs/50657182844).
 - The [hosted packaging run](https://github.com/techie-ASK/kuberoottrace/actions/runs/50657773114) built six archives from `c784927` for Windows, Linux and macOS on AMD64 and ARM64. Each downloaded archive matched its bundled SHA-256 checksum and contained a binary for the expected target with the embedded `v0.1.0` version.
 - Verified the digests of all twelve assets on the published release against the hosted files. The release contains six archives and six matching `.sha256` files.
+
+## v0.2.0 milestone — Scope-safe snapshot comparison
+
+- Snapshot v2 records an operator-assigned cluster ID for live captures, the DNS namespace, and the cluster-wide check setting. The primary namespace stays in the report. Snapshots omit kubeconfig contents, context names, and API endpoints.
+- Comparison rejects different cluster IDs, namespaces, DNS namespaces, or cluster-wide settings before producing a diff. The existing rule-set checks and coverage uncertainty behavior still apply.
+- `analyze` remains compatible with v1. Legacy live snapshots require recapture with `--cluster-id` before comparison. Synthetic demo snapshots remain comparable.
+- On Windows amd64 with Go 1.27.5, formatting, `go mod tidy -diff`, vet, the CLI build, and `git diff --check` passed. The uncached Go suite passed 33 top-level tests and 49 subtests. Govulncheck reported no vulnerabilities. Local race testing requires cgo, which is disabled on this host. Hosted CI runs the race suite on Ubuntu and macOS.

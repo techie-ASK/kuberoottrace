@@ -1,6 +1,7 @@
 package snapshot
 
 import (
+	"bytes"
 	"cmp"
 	"encoding/json"
 	"errors"
@@ -17,17 +18,66 @@ import (
 	"k8s.io/apimachinery/pkg/util/validation"
 )
 
-const version = 1
-const maxSize = 16 << 20
+const (
+	legacyVersion           = 1
+	version                 = 2
+	comparisonSchemaVersion = 1
+	maxSize                 = 16 << 20
+)
 
 type Snapshot struct {
 	Version int           `json:"snapshot_version"`
+	Scope   *Scope        `json:"scope,omitempty"`
 	Report  report.Report `json:"report"`
 }
 
-func Save(path string, result report.Report) error {
+// Scope records the operator-declared cluster identity and optional collection settings.
+// The primary namespace is already stored in Report.Namespace.
+type Scope struct {
+	ClusterID    string `json:"cluster_id"`
+	DNSNamespace string `json:"dns_namespace"`
+	ClusterScope bool   `json:"cluster_scope"`
+}
+
+func (s *Scope) UnmarshalJSON(data []byte) error {
+	var wire struct {
+		ClusterID    string  `json:"cluster_id"`
+		DNSNamespace *string `json:"dns_namespace"`
+		ClusterScope *bool   `json:"cluster_scope"`
+	}
+	decoder := json.NewDecoder(bytes.NewReader(data))
+	decoder.DisallowUnknownFields()
+	if err := decoder.Decode(&wire); err != nil {
+		return err
+	}
+	if wire.DNSNamespace == nil || wire.ClusterScope == nil {
+		return errors.New("snapshot scope must declare DNS namespace and cluster-wide check settings")
+	}
+	*s = Scope{ClusterID: wire.ClusterID, DNSNamespace: *wire.DNSNamespace, ClusterScope: *wire.ClusterScope}
+	return nil
+}
+
+var clusterIDPattern = regexp.MustCompile(`^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$`)
+
+func (s Scope) Validate(mode string) error {
+	if mode == "demo" {
+		if s != (Scope{}) {
+			return errors.New("demo snapshots must have an empty scope")
+		}
+		return nil
+	}
+	if !clusterIDPattern.MatchString(s.ClusterID) {
+		return errors.New("live snapshots require --cluster-id with 1 to 128 ASCII letters, digits, dots, underscores or hyphens, starting with a letter or digit")
+	}
+	if s.DNSNamespace != "" && len(validation.IsDNS1123Label(s.DNSNamespace)) != 0 {
+		return errors.New("snapshot scope has an invalid DNS namespace")
+	}
+	return nil
+}
+
+func Save(path string, result report.Report, scope Scope) error {
 	result.Summarize()
-	snapshot := Snapshot{Version: version, Report: result}
+	snapshot := Snapshot{Version: version, Scope: &scope, Report: result}
 	if err := snapshot.validate(); err != nil {
 		return err
 	}
@@ -71,12 +121,22 @@ func Read(path string) (Snapshot, error) {
 }
 
 func (s Snapshot) validate() error {
-	if s.Version != version || s.Report.SchemaVersion != report.SchemaVersion {
+	if (s.Version != version && s.Version != legacyVersion) || s.Report.SchemaVersion != report.SchemaVersion {
 		return errors.New("unsupported snapshot or report schema version")
 	}
 	if len(validation.IsDNS1123Label(s.Report.Namespace)) != 0 || (s.Report.Mode != "live" && s.Report.Mode != "demo") ||
 		len(s.Report.Checks) == 0 || s.Report.Findings == nil {
 		return errors.New("snapshot has invalid report metadata or missing coverage")
+	}
+	if s.Version == version {
+		if s.Scope == nil {
+			return errors.New("v2 snapshot is missing capture scope")
+		}
+		if err := s.Scope.Validate(s.Report.Mode); err != nil {
+			return err
+		}
+	} else if s.Scope != nil {
+		return errors.New("v1 snapshot must not declare capture scope")
 	}
 	checks := make(map[string]string, len(s.Report.Checks))
 	for _, check := range s.Report.Checks {
@@ -145,11 +205,29 @@ func Compare(before, after Snapshot) (Comparison, error) {
 	if err := after.validate(); err != nil {
 		return Comparison{}, err
 	}
-	if before.Report.Namespace != after.Report.Namespace || before.Report.Mode != after.Report.Mode ||
-		len(before.Report.Checks) != len(after.Report.Checks) {
-		return Comparison{}, errors.New("snapshots have incompatible namespaces, modes or rule sets")
+	if before.Report.Mode != after.Report.Mode {
+		return Comparison{}, errors.New("snapshots have incompatible capture modes")
 	}
-	result := Comparison{SchemaVersion: version, Namespace: after.Report.Namespace, NewEvidence: []diagnostics.Finding{},
+	if before.Report.Mode == "live" && (before.Version == legacyVersion || after.Version == legacyVersion) {
+		return Comparison{}, errors.New("cannot compare v1 live snapshots without capture scope; recapture with --cluster-id")
+	}
+	if before.Report.Namespace != after.Report.Namespace {
+		return Comparison{}, errors.New("snapshot namespaces differ")
+	}
+	if before.Report.Mode == "live" {
+		switch {
+		case before.Scope.ClusterID != after.Scope.ClusterID:
+			return Comparison{}, errors.New("snapshot cluster IDs differ")
+		case before.Scope.DNSNamespace != after.Scope.DNSNamespace:
+			return Comparison{}, errors.New("snapshot DNS namespaces differ")
+		case before.Scope.ClusterScope != after.Scope.ClusterScope:
+			return Comparison{}, errors.New("snapshot cluster-wide check settings differ")
+		}
+	}
+	if len(before.Report.Checks) != len(after.Report.Checks) {
+		return Comparison{}, errors.New("snapshots have incompatible rule sets")
+	}
+	result := Comparison{SchemaVersion: comparisonSchemaVersion, Namespace: after.Report.Namespace, NewEvidence: []diagnostics.Finding{},
 		NoLongerObserved: []diagnostics.Finding{}, CoverageUncertain: []diagnostics.Finding{}, StatusChanges: []StatusChange{}}
 	afterStatus := make(map[string]string, len(after.Report.Checks))
 	for _, c := range after.Report.Checks {
