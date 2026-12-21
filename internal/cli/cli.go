@@ -40,11 +40,21 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, version s
 	}
 	var live config.Options
 	var liveSnapshot string
+	var clusterID string
 	check := &cobra.Command{
 		Use: "check", Short: "Check workloads in an explicit Kubernetes context and namespace", Args: cobra.NoArgs,
 		RunE: func(cmd *cobra.Command, _ []string) error {
 			if err := live.Validate(true); err != nil {
 				return err
+			}
+			scan := kube.Scope{Namespace: live.Namespace, DNSNamespace: live.DNSNamespace, Cluster: live.ClusterScope}
+			scope := snapshot.Scope{ClusterID: clusterID, DNSNamespace: scan.DNSNamespace, ClusterScope: scan.Cluster}
+			if liveSnapshot != "" {
+				if err := scope.Validate("live"); err != nil {
+					return err
+				}
+			} else if cmd.Flags().Changed("cluster-id") {
+				return errors.New("--cluster-id requires --snapshot-out")
 			}
 			ctx, cancel := context.WithTimeout(cmd.Context(), live.Timeout)
 			defer cancel()
@@ -52,10 +62,8 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, version s
 			if err != nil {
 				return err
 			}
-			data := reader.ReadNamespace(ctx, kube.Scope{
-				Namespace: live.Namespace, DNSNamespace: live.DNSNamespace, Cluster: live.ClusterScope,
-			})
-			code, err = emit(cmd, live.Output, "live", live.Namespace, liveSnapshot, data)
+			data := reader.ReadNamespace(ctx, scan)
+			code, err = emit(cmd, live.Output, "live", scan.Namespace, liveSnapshot, scope, data)
 			return err
 		},
 	}
@@ -68,6 +76,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, version s
 	flags.DurationVar(&live.Timeout, "timeout", 30*time.Second, "Total collection timeout")
 	flags.StringVarP(&live.Output, "output", "o", "text", "Report format (text, json, csv, html or xlsx)")
 	flags.StringVar(&liveSnapshot, "snapshot-out", "", "Save a sanitized snapshot to a new file")
+	flags.StringVar(&clusterID, "cluster-id", "", "Opaque cluster identifier (required with --snapshot-out)")
 
 	var offline config.Options
 	var demoSnapshot string
@@ -78,7 +87,7 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, version s
 				return err
 			}
 			var err error
-			code, err = emit(cmd, offline.Output, "demo", "demo", demoSnapshot, kube.NamespaceData{
+			code, err = emit(cmd, offline.Output, "demo", "demo", demoSnapshot, snapshot.Scope{}, kube.NamespaceData{
 				Pods: demoPods(), Events: kube.Collection[kube.PodEvent]{State: kube.Skipped},
 				Jobs: kube.Collection[kube.Job]{State: kube.Skipped}, Deployments: kube.Collection[kube.Controller]{State: kube.Skipped},
 				StatefulSets: kube.Collection[kube.Controller]{State: kube.Skipped}, DaemonSets: kube.Collection[kube.Controller]{State: kube.Skipped},
@@ -100,12 +109,12 @@ func Run(ctx context.Context, args []string, stdout, stderr io.Writer, version s
 	return code
 }
 
-func emit(cmd *cobra.Command, format, mode, namespace, snapshotPath string, data kube.NamespaceData) (int, error) {
+func emit(cmd *cobra.Command, format, mode, namespace, snapshotPath string, scope snapshot.Scope, data kube.NamespaceData) (int, error) {
 	output := report.Report{SchemaVersion: report.SchemaVersion, Mode: mode, Namespace: namespace,
 		Result: diagnostics.EvaluateNamespace(namespace, data)}
 	output.Correlations = correlation.Build(namespace, data, output.Findings)
 	if snapshotPath != "" {
-		if err := snapshot.Save(snapshotPath, output); err != nil {
+		if err := snapshot.Save(snapshotPath, output, scope); err != nil {
 			return 2, err
 		}
 	}

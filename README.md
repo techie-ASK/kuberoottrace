@@ -55,7 +55,15 @@ The exit codes are `0` for a completed check with no findings, `1` for a complet
 ./kuberoottrace compare demo.json demo.json -o json
 ```
 
-Snapshots store sanitized findings, relationships and check coverage. Offline analysis renders that captured evidence without querying Kubernetes. Comparison requires compatible schema versions, mode, namespace and rule sets. Compare captures from the same cluster and scope. A disappeared observation remains uncertain when its later check lacked coverage. A comparison returns exit `0` if unchanged, `1` if it shows changes, or `2` on error. Snapshot paths must name new files.
+Snapshots store sanitized findings, relationships and check coverage. Offline analysis renders that captured evidence without querying Kubernetes. To capture a live snapshot, pass a stable, non-sensitive cluster identifier with `--cluster-id`.
+
+```sh
+./kuberoottrace check --context staging --namespace my-app --cluster-id 8e54f6a1-537b-43d6-a66a-108faad23bf3 --snapshot-out staging.json
+```
+
+Assign a different ID to each cluster and to any cluster recreated in its place. Reuse the ID for captures of the same cluster even when its kubeconfig context name changes. The ID is an operator assertion. Use a generated identifier and keep credentials and endpoints out of it.
+
+Comparison requires the same capture mode, namespace and rule set. Live captures must also declare the same cluster ID, DNS namespace and cluster-wide check setting. `analyze` still reads v1 snapshots. Comparing v1 live snapshots requires recapturing them because they lack cluster and scope metadata. A disappeared observation remains uncertain when its later check lacked coverage. A comparison returns exit `0` if unchanged, `1` if it shows changes, or `2` on incompatible scope or other errors. Snapshot paths must name new files.
 
 You can render the [included synthetic snapshot](examples/demo.snapshot.json) with `kuberoottrace analyze examples/demo.snapshot.json -o html`.
 

@@ -13,6 +13,7 @@ import (
 
 	"github.com/techie-ASK/kuberoottrace/internal/kube"
 	"github.com/techie-ASK/kuberoottrace/internal/report"
+	"github.com/techie-ASK/kuberoottrace/internal/snapshot"
 )
 
 func TestOfflineSnapshotCommands(t *testing.T) {
@@ -28,6 +29,7 @@ func TestOfflineSnapshotCommands(t *testing.T) {
 	}{
 		{[]string{"demo", "--snapshot-out", path}, 1, "CrashLoopBackOff"},
 		{[]string{"analyze", path, "-o", "html"}, 1, "offline report"},
+		{[]string{"analyze", filepath.Join("..", "..", "examples", "demo.snapshot.json"), "-o", "json"}, 1, "CrashLoopBackOff"},
 		{[]string{"compare", path, path, "-o", "json"}, 0, "coverage_uncertain"},
 		{[]string{"demo", "--snapshot-out", path}, 2, "could not create a new snapshot"},
 	} {
@@ -96,6 +98,9 @@ func TestRejectInvalidInputsBeforeClient(t *testing.T) {
 		{"check", "--context=x", "--namespace=default", "--timeout=0s"},
 		{"check", "--context=x", "--namespace=default", "--timeout=11m"},
 		{"check", "--context=x", "--namespace=default", "--output=bogus"}, {"demo", "--output=bogus"},
+		{"check", "--context=x", "--namespace=default", "--snapshot-out=capture.json"},
+		{"check", "--context=x", "--namespace=default", "--snapshot-out=capture.json", "--cluster-id=https://server.example"},
+		{"check", "--context=x", "--namespace=default", "--cluster-id=cluster-a"},
 		{"check", "--unknown"}, {"demo", "extra"},
 	} {
 		var stdout, stderr bytes.Buffer
@@ -103,6 +108,38 @@ func TestRejectInvalidInputsBeforeClient(t *testing.T) {
 			stdout.Len() != 0 || stderr.Len() == 0 {
 			t.Fatalf("%v: exit %d stdout %q stderr %q", args, code, &stdout, &stderr)
 		}
+	}
+}
+
+func TestLiveSnapshotScopes(t *testing.T) {
+	factory := func(string, string) (kube.NamespaceReader, error) {
+		return readerFunc(func(context.Context, string) kube.Collection[kube.Pod] {
+			return kube.Collection[kube.Pod]{State: kube.Complete}
+		}), nil
+	}
+	dir := t.TempDir()
+	paths := []string{filepath.Join(dir, "before.json"), filepath.Join(dir, "after.json")}
+	for i, id := range []string{"cluster-a", "cluster-b"} {
+		var stdout, stderr bytes.Buffer
+		args := []string{"check", "--context=private-context", "--kubeconfig=private-config", "--namespace=test",
+			"--dns-namespace=kube-system", "--cluster-scope", "--snapshot-out", paths[i], "--cluster-id", id}
+		if code := Run(context.Background(), args, &stdout, &stderr, "dev", factory); code != 0 {
+			t.Fatalf("capture exit %d, stderr %q", code, &stderr)
+		}
+		s, err := snapshot.Read(paths[i])
+		want := snapshot.Scope{ClusterID: id, DNSNamespace: "kube-system", ClusterScope: true}
+		if err != nil || s.Scope == nil || *s.Scope != want || s.Report.Namespace != "test" {
+			t.Fatalf("wrong recorded scope: %+v, %v", s.Scope, err)
+		}
+	}
+	noClient := func(string, string) (kube.NamespaceReader, error) {
+		t.Fatal("comparison opened a cluster client")
+		return nil, errors.New("unexpected client")
+	}
+	var stdout, stderr bytes.Buffer
+	code := Run(context.Background(), []string{"compare", paths[0], paths[1], "-o", "json"}, &stdout, &stderr, "dev", noClient)
+	if code != 2 || stdout.Len() != 0 || !strings.Contains(stderr.String(), "cluster IDs differ") {
+		t.Fatalf("comparison exit %d, stdout %q, stderr %q", code, &stdout, &stderr)
 	}
 }
 
